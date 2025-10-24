@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор изображений</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: white;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+
+        .drop-zone {
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .drop-zone:hover {
+            border-color: #999;
+            background: #f9f9f9;
+        }
+
+        .drop-zone.active {
+            border-color: #666;
+            background: #f0f0f0;
+        }
+
+        .workspace {
+            display: none;
+            gap: 30px;
+        }
+
+        .workspace.visible {
+            display: flex;
+        }
+
+        .image-area {
+            flex: 1;
+            overflow-y: auto;
+            max-height: calc(100vh - 200px);
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .image-card {
+            border: 2px solid transparent;
+            border-radius: 10px;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .image-card:hover {
+            border-color: #ccc;
+            background: #f9f9f9;
+        }
+
+        .image-card.selected {
+            border-color: #4CAF50;
+            background: #f0f8f0;
+        }
+
+        .image-card img {
+            width: 100%;
+            max-height: calc(100vh - 250px);
+            object-fit: contain;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .controls {
+            width: 320px;
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 10px;
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .control-group input[type="number"],
+        .control-group input[type="text"],
+        .control-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-row input {
+            flex: 1;
+        }
+
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .radio-option input[type="radio"] {
+            width: auto;
+        }
+
+        .radio-option label {
+            font-weight: normal;
+            margin: 0;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-apply {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-apply:hover {
+            background: #45a049;
+        }
+
+        .btn-apply:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-save {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-save:hover {
+            background: #0b7dda;
+        }
+
+        .btn-save:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .selection-info {
+            background: #e8f5e9;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #2e7d32;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Редактор изображений</h1>
+        
+        <div class="drop-zone" id="dropZone">
+            <p>Перетащите изображения сюда или нажмите для выбора файлов</p>
+            <input type="file" id="fileInput" accept="image/*" multiple style="display: none;">
+        </div>
+
+        <div class="workspace" id="workspace">
+            <div class="image-area">
+                <div class="image-grid" id="imageGrid"></div>
+            </div>
+
+            <div class="controls">
+                <div class="selection-info" id="selectionInfo">
+                    Выбрано: 0 изображений
+                </div>
+
+                <div class="control-group">
+                    <label>Изменить размер</label>
+                    <div class="input-row">
+                        <input type="number" id="width" placeholder="Ширина">
+                        <input type="number" id="height" placeholder="Высота">
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Повернуть</label>
+                    <input type="number" id="rotate" placeholder="Градусы" value="0">
+                </div>
+
+                <div class="control-group">
+                    <label>Добавить фильтр</label>
+                    <select id="filter">
+                        <option value="none">Без фильтра</option>
+                        <option value="grayscale">Черно-белый</option>
+                        <option value="blur">Размытие</option>
+                        <option value="brightness">Яркость</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Добавить текст</label>
+                    <input type="text" id="text" placeholder="Введите текст">
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" id="textTop" name="textPosition" value="top" checked>
+                            <label for="textTop">Сверху</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="textBottom" name="textPosition" value="bottom">
+                            <label for="textBottom">Снизу</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="buttons">
+                    <button class="btn-apply" id="applyBtn" onclick="applyChanges()">Применить</button>
+                    <button class="btn-save" id="saveBtn" onclick="saveImages()">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let images = [];
+        let selectedIndices = new Set();
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const workspace = document.getElementById('workspace');
+        const imageGrid = document.getElementById('imageGrid');
+        const selectionInfo = document.getElementById('selectionInfo');
+        const applyBtn = document.getElementById('applyBtn');
+        const saveBtn = document.getElementById('saveBtn');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('active');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('active');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('active');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+            if (files.length > 0) {
+                loadImages(files);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length > 0) {
+                loadImages(files);
+            }
+        });
+
+        function loadImages(files) {
+            images = [];
+            selectedIndices.clear();
+            imageGrid.innerHTML = '';
+            
+            let loaded = 0;
+            files.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        images.push({
+                            original: e.target.result,
+                            current: e.target.result,
+                            name: file.name,
+                            width: img.width,
+                            height: img.height
+                        });
+                        
+                        loaded++;
+                        if (loaded === files.length) {
+                            renderImages();
+                            workspace.classList.add('visible');
+                        }
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderImages() {
+            imageGrid.innerHTML = '';
+            images.forEach((img, index) => {
+                const card = document.createElement('div');
+                card.className = 'image-card';
+                if (selectedIndices.has(index)) {
+                    card.classList.add('selected');
+                }
+                
+                const imgElement = document.createElement('img');
+                imgElement.src = img.current;
+                
+                card.appendChild(imgElement);
+                card.addEventListener('click', () => toggleSelection(index));
+                imageGrid.appendChild(card);
+            });
+            
+            updateSelectionInfo();
+        }
+
+        function toggleSelection(index) {
+            if (selectedIndices.has(index)) {
+                selectedIndices.delete(index);
+            } else {
+                selectedIndices.add(index);
+            }
+            
+            const cards = imageGrid.children;
+            if (cards[index]) {
+                cards[index].classList.toggle('selected');
+            }
+            
+            updateSelectionInfo();
+        }
+
+        function updateSelectionInfo() {
+            const count = selectedIndices.size;
+            selectionInfo.textContent = `Выбрано: ${count} изображений`;
+            applyBtn.disabled = count === 0;
+            saveBtn.disabled = count === 0;
+        }
+
+        async function applyChanges() {
+            if (selectedIndices.size === 0) {
+                alert('Выберите хотя бы одно изображение');
+                return;
+            }
+
+            applyBtn.disabled = true;
+            applyBtn.textContent = 'Обработка...';
+
+            const operations = {
+                width: parseInt(document.getElementById('width').value) || null,
+                height: parseInt(document.getElementById('height').value) || null,
+                rotate: parseFloat(document.getElementById('rotate').value) || 0,
+                filter: document.getElementById('filter').value,
+                text: document.getElementById('text').value,
+                textPosition: document.querySelector('input[name="textPosition"]:checked').value
+            };
+
+            for (const index of selectedIndices) {
+                try {
+                    const response = await fetch('/process', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            image: images[index].current,
+                            operations: operations
+                        })
+                    });
+
+                    const result = await response.json();
+                    
+                    if (result.error) {
+                        console.error('Server error:', result.error);
+                        alert('Ошибка сервера: ' + result.error);
+                        break;
+                    }
+                    
+                    images[index].current = result.image;
+                } catch (error) {
+                    console.error('Error processing image:', error);
+                    alert('Ошибка при обработке изображения: ' + error.message);
+                    break;
+                }
+            }
+
+            renderImages();
+            applyBtn.disabled = false;
+            applyBtn.textContent = 'Применить';
+        }
+
+        async function saveImages() {
+            if (selectedIndices.size === 0) {
+                alert('Выберите хотя бы одно изображение для сохранения');
+                return;
+            }
+
+            for (const index of selectedIndices) {
+                const img = images[index];
+                const link = document.createElement('a');
+                link.href = img.current;
+                const nameParts = img.name.split('.');
+                const ext = nameParts.pop();
+                const baseName = nameParts.join('.');
+                link.download = `${baseName}_edited.${ext}`;
+                link.click();
+                
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+        }
+    </script>
+</body>
+</html>
+
